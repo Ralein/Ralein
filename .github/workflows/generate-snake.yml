@@ -19,6 +19,17 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v3
 
+      - name: Select token
+        id: auth
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -n "$GH_PAT" ] && curl -sf -H "Authorization: Bearer $GH_PAT" https://api.github.com/user > /dev/null; then
+            echo "use_pat=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "use_pat=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Generate Stats Cards
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -30,7 +41,7 @@ jobs:
         uses: Platane/snk@v3
         with:
           github_user_name: Ralein
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          github_token: ${{ steps.auth.outputs.use_pat == 'true' && secrets.GH_PAT || secrets.GITHUB_TOKEN }}
           outputs: |
             dist/github-snake.svg
             dist/github-snake-dark.svg?palette=github-dark
@@ -39,7 +50,7 @@ jobs:
       - name: Generate 3D Contrib Graph
         uses: yoshi389111/github-profile-3d-contrib@0.7.1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.auth.outputs.use_pat == 'true' && secrets.GH_PAT || secrets.GITHUB_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
 
       - name: Push to output branch
