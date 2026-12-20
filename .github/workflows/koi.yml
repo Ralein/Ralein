@@ -25,8 +25,10 @@ jobs:
           GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           if [ -n "$GH_PAT" ] && curl -sf -H "Authorization: Bearer $GH_PAT" https://api.github.com/user > /dev/null; then
+            echo "Token check: GH_PAT valid (including private contributions)."
             echo "use_pat=true" >> "$GITHUB_OUTPUT"
           else
+            echo "Token check: falling back to built-in GITHUB_TOKEN."
             echo "use_pat=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: yalongwastaken/git-koi@v1
