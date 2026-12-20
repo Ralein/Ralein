@@ -21,7 +21,8 @@ jobs:
 
       - name: Generate Stats Cards
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           python3 .github/scripts/generate_stats.py
 
@@ -29,7 +30,7 @@ jobs:
         uses: Platane/snk@v3
         with:
           github_user_name: Ralein
-          github_token: ${{ secrets.GH_PAT }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           outputs: |
             dist/github-snake.svg
             dist/github-snake-dark.svg?palette=github-dark
@@ -38,7 +39,7 @@ jobs:
       - name: Generate 3D Contrib Graph
         uses: yoshi389111/github-profile-3d-contrib@0.7.1
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
 
       - name: Push to output branch
@@ -46,7 +47,11 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add dist/ profile-3d-contrib/
+          if git diff --cached --quiet; then
+            echo "Metrics unchanged; nothing to commit."
+            exit 0
+          fi
           git commit -m "Generate Contribution Snake, Stats Cards, and 3D City Graph"
           git push origin HEAD:output --force
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

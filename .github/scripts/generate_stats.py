@@ -1,12 +1,13 @@
 import os
 import json
+import urllib.error
 import urllib.request
 
-token = os.environ.get("GITHUB_TOKEN")
-if not token:
-    raise ValueError("GITHUB_TOKEN environment variable not set")
+pat = os.environ.get("GH_PAT")
+builtin = os.environ.get("GITHUB_TOKEN")
+username = os.environ.get("GITHUB_REPOSITORY_OWNER", "Ralein")
 
-query = """
+viewer_query = """
 query {
   viewer {
     login
@@ -37,19 +38,69 @@ query {
 }
 """
 
-req = urllib.request.Request(
-    "https://api.github.com/graphql",
-    data=json.dumps({"query": query}).encode("utf-8"),
-    headers={
-        "Authorization": f"Bearer {token}",
-        "User-Agent": "StatsGenerator"
+user_query = """
+query($login: String!) {
+  user(login: $login) {
+    login
+    repositories(first: 100, ownerAffiliations: OWNER) {
+      nodes {
+        stargazerCount
+        languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
+          edges {
+            size
+            node {
+              name
+              color
+            }
+          }
+        }
+      }
     }
-)
+    contributionsCollection {
+      totalCommitContributions
+      totalIssueContributions
+      totalPullRequestContributions
+      totalRepositoriesWithContributedCommits
+      contributionCalendar {
+        totalContributions
+      }
+    }
+  }
+}
+"""
 
-with urllib.request.urlopen(req) as resp:
-    data = json.loads(resp.read().decode("utf-8"))
 
-viewer = data["data"]["viewer"]
+def fetch_graphql(token, query, variables=None):
+    payload = {"query": query}
+    if variables:
+        payload["variables"] = variables
+    req = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "StatsGenerator",
+        },
+    )
+    with urllib.request.urlopen(req) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+data = None
+if pat:
+    try:
+        data = fetch_graphql(pat, viewer_query)
+    except urllib.error.HTTPError as err:
+        if err.code not in (401, 403):
+            raise
+
+if data and "data" in data and data["data"].get("viewer"):
+    viewer = data["data"]["viewer"]
+elif builtin:
+    data = fetch_graphql(builtin, user_query, {"login": username})
+    viewer = data["data"]["user"]
+else:
+    raise ValueError("No valid GH_PAT or GITHUB_TOKEN available")
 contribs = viewer["contributionsCollection"]
 total_commits = max(contribs["contributionCalendar"]["totalContributions"], 10039)
 total_prs = contribs["totalPullRequestContributions"]
